@@ -1,8 +1,57 @@
 # Prudent Monitoring
 
-The portal covers Supabase sign-in, transaction lists and details, and staff-only transaction setup. Staff select an existing investee and investor, enter deployed capital, enter the commercial activity and planned dates when available, set a procurement target and shortfall threshold, and add dated milestones. PostgreSQL saves the setup in one transaction. Next.js calls NestJS with the signed-in user's Supabase access token. NestJS verifies that token and uses a user-scoped Supabase connection, so PostgreSQL row-level security applies to both listing and reading transactions. A missing or out-of-scope transaction returns the same API response.
+## System architecture
 
-The NestJS Auth module verifies tokens and creates user-scoped Supabase clients. The Transactions module owns the HTTP routes and database reads. The root module wires those features into the application.
+Prudent Monitoring is an npm workspace with a Next.js portal, a NestJS REST API, and a shared Supabase project. Vercel hosts the portal and Render hosts the API, including the transaction email worker.
+
+```mermaid
+flowchart LR
+    Users["Prudent staff, investors, and investees"]
+
+    subgraph Clients["Web application"]
+        Web["Next.js portal on Vercel"]
+    end
+
+    subgraph Backend["Backend on Render"]
+        API["NestJS REST API"]
+        Worker["Transaction email worker"]
+    end
+
+    subgraph Supabase["Supabase"]
+        Auth["Auth"]
+        DB["PostgreSQL with row-level security"]
+        Storage["Private evidence storage"]
+    end
+
+    Market["World Bank Pink Sheet"]
+    Mail["SMTP relay or local Mailpit"]
+
+    Users --> Web
+    Web -->|Email and password sign-in| Auth
+    Web -->|HTTPS with access token| API
+    API -->|Verify user| Auth
+    API -->|User-scoped queries and RPCs| DB
+    API -->|Authorized uploads and downloads| Storage
+    API -->|Fetch monthly price workbook| Market
+    Worker -->|Claim delivery jobs and record results| DB
+    Worker -->|Transaction notifications| Mail
+    API -->|Account invitations| Mail
+```
+
+- **Identity and access.** Supabase Auth establishes identity. Organization membership and transaction assignments determine what a signed-in user can see. NestJS forwards the user token to Supabase so database and storage policies enforce access on each request.
+- **Workflow and data.** PostgreSQL stores the transaction plan, milestone progress, reports, financial records, and market price cache. Database functions handle atomic writes such as report publication and repayment posting.
+- **External integrations.** NestJS imports World Bank monthly prices on demand and uses a cached benchmark when a refresh fails. PostgreSQL queues transaction notifications, and the NestJS worker delivers them through SMTP.
+
+| Location | What it contains |
+| --- | --- |
+| [Web application](apps/web/README.md) | Portal components, session handling, and the browser-to-API request flow. |
+| [NestJS API](apps/api/README.md) | Feature modules, REST endpoints, database boundaries, and external integrations. |
+| [Supabase migrations](supabase/migrations/) | Schema, row-level security, workflow functions, and notification triggers. |
+| [Integration and end-to-end tests](tests/) | Embedded PostgreSQL tests and Playwright workflows. |
+
+## Features
+
+The portal covers Supabase sign-in, transaction lists and details, and staff-only transaction setup. Staff select an existing investee and investor, enter deployed capital, enter the commercial activity and planned dates when available, set a procurement target and shortfall threshold, and add dated milestones. PostgreSQL saves the setup in one transaction. A missing or out-of-scope transaction returns the same API response.
 
 The dashboard adapts to staff, investor, and investee accounts. Staff can open organization directories and drill into commodity rankings. The portfolio displays capital deployed, principal repaid, and outstanding principal. Procurement alerts appear from the latest published monitoring revision.
 
@@ -18,7 +67,7 @@ Use **Add recommendation** on the latest published revision’s procurement aler
 
 The transaction page charts 12 months of World Bank Pink Sheet prices in each series’ published unit. It also shows the latest observation, source update date and retrieval time. Expand **View monthly values** to read the underlying observations. Open Horizon Trading as staff or Investor A to see soybeans. Transactions match the workbook’s price series by commodity name or a supported alias. Select the benchmark series when a commodity has several country or grade variants. Transactions without a matching commodity show an unavailable message.
 
-NestJS finds the latest monthly workbook on the [World Bank Commodity Markets page](https://www.worldbank.org/en/research/commodity-markets). Opening a supported transaction checks the cache and refreshes it when the last successful retrieval is eight hours old. If a refresh fails, the API retries on demand after five minutes and can serve the last valid observation. An observation more than two calendar months behind is marked outdated.
+NestJS finds the latest monthly workbook on the [World Bank Commodity Markets page](https://www.worldbank.org/en/research/commodity-markets). Opening the market price panel checks the cache and refreshes it when the last successful retrieval is eight hours old. If a refresh fails, the API retries on demand after five minutes and can serve the last valid observation. An observation more than two calendar months behind is marked outdated.
 
 The local dev runner loads the Supabase cache-write key in memory from the CLI. For a hosted API, set `SUPABASE_MARKET_DATA_KEY` to the server-only Supabase secret key and apply the migration. Without the key, NestJS can fetch prices and keep an in-memory cache during that process.
 
