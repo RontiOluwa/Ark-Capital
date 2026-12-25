@@ -115,14 +115,16 @@ If Docker cannot start the standard Supabase images, try the official slim image
 
 Open the [local portal](http://127.0.0.1:3100). NestJS listens on port 3101. The setup command seeds fictional accounts and records in the local Supabase instance and creates ignored app configuration files. It does not persist the Supabase admin key or replace existing app configuration. The password below is for local demo accounts only.
 
-| Local demo account | Transaction access |
-| --- | --- |
-| investor-a@prudent.example | Alpha Commodities and Horizon Trading |
-| investor-b@prudent.example | Meridian Minerals |
-| alpha@prudent.example | Alpha Commodities |
-| staff@prudent.example | All three transactions |
+### Local demo accounts
 
-Local demo password: `Prudent-local-demo-2026!`
+| Role | Email | Transaction access |
+| --- | --- | --- |
+| Prudent staff | `staff@prudent.example` | All three sample transactions |
+| Alpha Commodities (investee) | `alpha@prudent.example` | Alpha Commodities |
+| Investor A | `investor-a@prudent.example` | Alpha Commodities and Horizon Trading |
+| Investor B | `investor-b@prudent.example` | Meridian Minerals |
+
+All four accounts use the local demo password `Prudent-local-demo-2026!`. Run `npm run demo:setup` to seed them in local Supabase.
 
 ## Run the tests
 
@@ -142,7 +144,20 @@ The transaction setup test creates a fictional record prefixed with `QA transact
 
 For a hosted environment, deploy both apps, configure the equivalent environment variables, and use a dedicated Supabase project with the checked-in migration. Provision hosted demo users separately. The local seed command intentionally accepts only loopback Supabase URLs.
 
-## Release follow-ups
+## AI tools and technology used
 
-- Deploy and verify the hosted portal with demo accounts and SMTP.
-- Prepare the reviewer walkthrough and submission materials.
+- **OpenAI Codex** assisted with interpreting the assessment, drafting architecture diagrams, implementing features, writing and running tests, and diagnosing deployment issues. The application itself uses deterministic business rules and database calculations.
+- **Frontend** uses Next.js App Router, React, and TypeScript. Recharts renders commodity price history, and Lucide supplies interface icons.
+- **Backend** uses NestJS on Node.js with an HTTP REST API. PostgreSQL functions and views handle report publication, risk alerts, repayment balances, and estimated P&L.
+- **Data and authentication** use Supabase Auth, PostgreSQL with row-level security, and a private Supabase Storage bucket for inspection evidence.
+- **Market data and email** use the World Bank Pink Sheet monthly workbook and Nodemailer over SMTP. Mailpit captures local test email.
+- **Development, testing, and hosting** use npm workspaces, Docker and the Supabase CLI for the local stack, Node.js unit tests, PGlite database tests, and Playwright browser tests. The frontend runs on Vercel and the API runs on Render. Architecture diagrams use Mermaid.
+
+## Known limitations and incomplete features
+
+- **Market data** comes from one provider and updates monthly. A commodity must match a published series or a configured alias. Unmatched commodities show an unavailable state. Live spot prices and commodity-price movement alerts are outside the current scope.
+- **Risk alerts** cover procurement shortfalls against a configured threshold. Prudent staff enter mitigation recommendations and actions.
+- **Estimated P&L** uses staff-entered sales volume, selling price, and cost assumptions. Actual sales, invoices, and realized profit are outside the current scope.
+- **Payments** are recorded in the principal ledger. The platform does not initiate payments or reconcile them against bank statements.
+- **Invitation setup** creates an organization with one initial invited contact. The staff UI does not yet support inviting additional contacts to an existing organization.
+- **Hosted email** requires an active SMTP relay and a verified sender. Delivery was verified locally through Mailpit. Real-inbox delivery on the hosted deployment still needs confirmation after SMTP configuration.
