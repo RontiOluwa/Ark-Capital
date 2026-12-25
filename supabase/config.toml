@@ -1,0 +1,36 @@
+project_id = "prudent-monitoring"
+
+[api]
+port = 55421
+
+[db]
+port = 55422
+shadow_port = 55420
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+
+[local_smtp]
+enabled = true
+port = 55424
+smtp_port = 55425
+
+[analytics]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[auth]
+site_url = "http://127.0.0.1:3100"
+enable_signup = false
+
+[auth.email]
+# The CLI uses this setting to enable the email provider.
+# The global setting above still disables public registration.
+enable_signup = true

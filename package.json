@@ -1,0 +1,23 @@
+{
+  "name": "prudent-monitoring",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "dev": "concurrently -k -n api,web \"npm run dev -w @prudent/api\" \"npm run dev -w @prudent/web\"",
+    "supabase:start": "supabase start --exclude realtime,imgproxy,edge-runtime,logflare,vector,supavisor",
+    "demo:setup": "node scripts/setup-demo.mjs",
+    "test:access": "playwright test",
+    "test:policy": "node --test tests/*.test.mjs",
+    "test:unit": "npm run test:unit --workspaces"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@playwright/test": "^1.58.0",
+    "concurrently": "^9.2.0",
+    "supabase": "^2.95.0",
+    "typescript": "~5.9.0"
+  }
+}
