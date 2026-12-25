@@ -10,6 +10,7 @@ type Report = {
   status: 'draft' | 'verified' | 'published';
   observations: string;
   actual_tonnes: number;
+  additional_tonnes?: number | null;
   target_tonnes: number | null;
   threshold_pct: number | null;
   verified_at: string | null;
@@ -188,6 +189,7 @@ export function MonitoringPanel({ transactionId, token, staff, milestones, onPub
 }) {
   const [reports, setReports] = useState<Report[]>();
   const [editing, setEditing] = useState<'new' | Report | null>(null);
+  const [quantityMode, setQuantityMode] = useState<'additional' | 'total'>('total');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -206,7 +208,10 @@ export function MonitoringPanel({ transactionId, token, staff, milestones, onPub
 
   const active = reports?.find(report => report.status !== 'published');
   const published = reports?.find(report => report.status === 'published');
-  const draftStartingPoint = editing === 'new' ? published : editing;
+  const draftStartingPoint = editing === 'new' ? null : editing;
+  const startingQuantity = quantityMode === 'additional'
+    ? draftStartingPoint?.additional_tonnes
+    : draftStartingPoint?.actual_tonnes ?? published?.actual_tonnes;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -221,7 +226,7 @@ export function MonitoringPanel({ transactionId, token, staff, milestones, onPub
         method: editingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          observations: fields.get('observations'), actualTonnes: fields.get('actualTonnes'),
+          observations: fields.get('observations'), actualTonnes: fields.get('actualTonnes'), quantityMode,
           milestoneProgress: milestones.flatMap(milestone => {
             const status = fields.get(`milestone-${milestone.id}`);
             return status ? [{ id: milestone.id, status }] : [];
@@ -265,7 +270,7 @@ export function MonitoringPanel({ transactionId, token, staff, milestones, onPub
         <div><h2 id="monitoring-heading">Monitoring reports</h2>
           <p>{staff ? 'Record findings, attach evidence, then verify and publish each revision.' : 'Verified findings shared by Prudent.'}</p></div>
         {staff && reports && !active && !editing && (
-          <button type="button" onClick={() => { setError(''); setMessage(''); setEditing('new'); }}>
+          <button type="button" onClick={() => { setError(''); setMessage(''); setQuantityMode(published ? 'additional' : 'total'); setEditing('new'); }}>
             {published ? 'Start amendment' : 'New monitoring report'}
           </button>
         )}
@@ -277,8 +282,20 @@ export function MonitoringPanel({ transactionId, token, staff, milestones, onPub
         <form className="report-editor" onSubmit={save}>
           <label>Observations <textarea name="observations" required maxLength={4000} rows={4}
             defaultValue={draftStartingPoint?.observations ?? ''} /></label>
-          <label>Actual procurement (tonnes) <input name="actualTonnes" type="number" min="0" max="999999999.999"
-            step=".001" required defaultValue={draftStartingPoint?.actual_tonnes ?? ''} /></label>
+          {published && <>
+            <p className="hint">Previously verified and published: {published.actual_tonnes} tonnes.</p>
+            <label>Procurement entry type
+              <select value={quantityMode} onChange={event => setQuantityMode(event.target.value === 'additional' ? 'additional' : 'total')}>
+                <option value="additional">Additional procurement</option>
+                <option value="total">Corrected cumulative total</option>
+              </select>
+            </label>
+          </>}
+          <label>{quantityMode === 'additional' ? 'Additional procurement (tonnes)'
+            : published ? 'Cumulative procurement (tonnes)' : 'Actual procurement (tonnes)'}
+            <input key={quantityMode} name="actualTonnes" type="number" min="0" max="999999999.999"
+              step=".001" required defaultValue={startingQuantity ?? ''} />
+          </label>
           {milestones.length > 0 && <fieldset className="management-milestones">
             <legend>Milestone progress</legend>
             <p className="hint">Select the milestones you inspected. Changes appear in the transaction after publication.</p>
@@ -311,6 +328,7 @@ export function MonitoringPanel({ transactionId, token, staff, milestones, onPub
           <dl className="report-metrics">
             {report.target_tonnes != null && <div><dt>Procurement target</dt><dd>{report.target_tonnes} tonnes</dd></div>}
             <div><dt>{report.status === 'draft' ? 'Recorded procurement' : 'Verified procurement'}</dt><dd>{report.actual_tonnes} tonnes</dd></div>
+            {report.additional_tonnes != null && <div><dt>Additional procurement this revision</dt><dd>{report.additional_tonnes} tonnes</dd></div>}
           </dl>
           {report.id === published?.id && report.target_tonnes != null && report.actual_tonnes >= report.target_tonnes
             && <p className="monitoring-feedback"><strong>Procurement target met</strong></p>}
@@ -336,7 +354,7 @@ export function MonitoringPanel({ transactionId, token, staff, milestones, onPub
           <EvidenceList path={`${path}/${report.id}/evidence`} token={token} editable={staff && report.status === 'draft'} />
           {staff && !editing && report.status !== 'published' && <div className="report-actions">
             {report.status === 'draft' ? <>
-              <button className="secondary" type="button" disabled={pending} onClick={() => { setMessage(''); setEditing(report); }}>Edit draft</button>
+              <button className="secondary" type="button" disabled={pending} onClick={() => { setMessage(''); setQuantityMode(report.additional_tonnes == null ? 'total' : 'additional'); setEditing(report); }}>Edit draft</button>
               <button type="button" disabled={pending} onClick={() => void advance(report.id, 'verify')}>
                 <ClipboardCheck size={18} aria-hidden="true" />Verify report
               </button>

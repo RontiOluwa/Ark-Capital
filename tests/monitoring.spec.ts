@@ -163,14 +163,21 @@ test('staff publish a protected shortfall alert and share a mitigation recommend
   }));
 
   await page.getByRole('button', { name: 'Start amendment' }).click();
-  await page.getByLabel('Actual procurement').fill('100');
+  await expect(page.getByText('Previously verified and published: 80 tonnes.')).toBeVisible();
+  await page.getByLabel('Observations').fill('Received the remaining 20 tonnes.');
+  await page.getByLabel('Additional procurement (tonnes)').fill('20');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByRole('heading', { name: 'Revision 2' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add recommendation' })).toBeVisible();
   const dashboard = await reportsOnDashboard(investor.headers);
   expect(dashboard).toEqual([{ revision: 1, actual_tonnes: 80, monitoring_alerts: { shortfall_pct: 20 } }]);
   const [amendment] = await (await request.get(path, { headers: staff.headers })).json();
-  expect(amendment.audit).toMatchObject([{ action: 'amended' }]);
+  expect(amendment).toMatchObject({ actual_tonnes: 100, additional_tonnes: 20, audit: [{ action: 'amended' }] });
+  await page.getByRole('button', { name: 'Edit draft' }).click();
+  await expect(page.getByLabel('Additional procurement (tonnes)')).toHaveValue('20');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  expect((await (await request.get(path, { headers: staff.headers })).json())[0])
+    .toMatchObject({ actual_tonnes: 100, additional_tonnes: 20 });
   expect(await notificationRecipients()).toEqual(expectedRecipients);
   await page.getByRole('button', { name: 'Verify report' }).click();
   await expect(page.getByRole('button', { name: 'Publish report' })).toBeVisible();
@@ -198,6 +205,7 @@ test('staff publish a protected shortfall alert and share a mitigation recommend
   expect(amendedEmails).toHaveLength(2);
   for (const email of amendedEmails) {
     expect(email.text).toContain('Verified procurement: 100 tonnes');
+    expect(email.text).toContain('Additional procurement this revision: 20 tonnes');
     expect(email.text).toContain('No procurement shortfall alert was raised');
   }
 });

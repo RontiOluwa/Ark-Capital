@@ -42,4 +42,23 @@ test('publication detects shortfalls at the configured threshold and stays idemp
     await advance('publish');
     assert.deepEqual(await readAlerts(), alerts);
   }
+
+  for (const [tonnes, additional, total, shortage] of [
+    [10, true, 90, '10.00'],
+    [10, true, 100, null],
+    [95, false, 95, null],
+  ]) {
+    const { rows: [{ id }] } = await db.query(
+      "select public.save_monitoring_procurement_draft($1, null, 'Follow-up inspection', $2, $3, null) as id",
+      [alpha.id, tonnes, additional],
+    );
+    for (const action of ['verify', 'publish']) {
+      await db.query('select public.advance_monitoring_report($1, $2, $3)', [alpha.id, id, action]);
+    }
+    assert.deepEqual((await db.query(`
+      select r.actual_tonnes::float8 as total, r.additional_tonnes::float8 as added, a.shortfall_pct::text as shortage
+      from public.monitoring_reports r left join public.monitoring_alerts a on a.report_id = r.id
+      where r.id = $1
+    `, [id])).rows, [{ total, added: additional ? tonnes : null, shortage }]);
+  }
 });

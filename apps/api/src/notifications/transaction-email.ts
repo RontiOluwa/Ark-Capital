@@ -13,6 +13,7 @@ type Payload = {
   milestones?: { title: string; due_on: string }[];
   revision?: number;
   actual_tonnes?: string;
+  additional_tonnes?: string;
   shortfall_pct?: string;
   alert_pct?: string;
   observations?: string;
@@ -81,6 +82,7 @@ export function formatTransactionEmail(delivery: TransactionEmailDelivery, origi
         `Report revision: ${p.revision}`,
         target,
         `Verified procurement: ${number(p.actual_tonnes!)} tonnes`,
+        p.additional_tonnes == null ? undefined : `Additional procurement this revision: ${number(p.additional_tonnes)} tonnes`,
         shortfall,
         threshold,
         alert,

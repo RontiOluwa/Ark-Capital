@@ -50,7 +50,7 @@ export class MonitoringService {
     if (!transaction.data) throw new NotFoundException('Transaction not found.');
 
     const { data, error } = await client.from('monitoring_reports').select(`
-      id, revision, status, observations, actual_tonnes, target_tonnes, threshold_pct,
+      id, revision, status, observations, actual_tonnes, additional_tonnes, target_tonnes, threshold_pct,
       created_at, verified_at, published_at,
       alerts:monitoring_alerts(shortfall_pct, mitigations:monitoring_mitigations(id, recommendation, mitigation_action, created_at)),
       milestone_progress:monitoring_milestone_progress(milestone_id, milestone_title, due_on, status),
@@ -65,6 +65,10 @@ export class MonitoringService {
     const input = body && typeof body === 'object' ? body as Record<string, unknown> : {};
     const observations = typeof input.observations === 'string' ? input.observations.trim() : '';
     const actual = input.actualTonnes;
+    const quantityMode = input.quantityMode ?? 'total';
+    if (quantityMode !== 'additional' && quantityMode !== 'total') {
+      throw new BadRequestException('Choose additional procurement or cumulative total.');
+    }
     if (!observations || observations.length > 4000) {
       throw new BadRequestException('Enter observations of 1–4,000 characters.');
     }
@@ -79,10 +83,11 @@ export class MonitoringService {
       new Set(milestones.map(update => update.id.toLowerCase())).size !== milestones.length
     )) throw new BadRequestException('Check the milestone progress selections.');
 
-    const { data, error } = await client.rpc('save_monitoring_draft_with_milestones', {
+    const { data, error } = await client.rpc('save_monitoring_procurement_draft', {
       p_transaction_id: transactionId, p_report_id: reportId,
-      p_observations: observations, p_actual_tonnes: actual, p_milestones: milestones ?? null,
+      p_observations: observations, p_tonnes: actual, p_is_additional: quantityMode === 'additional', p_milestones: milestones ?? null,
     });
+    if (error?.code === '22003') throw new BadRequestException('Additional procurement requires a published total and must stay within the supported quantity range.');
     if (error?.code === '22023') throw new BadRequestException('Check the milestone progress selections.');
     if (error) this.failure(error, 'Unable to save the draft.');
     return { id: data };

@@ -36,6 +36,10 @@ Projected revenue is expected tonnes sold multiplied by selling price per tonne,
 
 For example, 80 tonnes at ₦1.5 million gives ₦120 million projected revenue. With ₦100 million in costs, estimated profit is ₦20 million and margin is 16.67%. Include costs such as procurement, processing, transport and handling in the cost assumption. The calculation does not use financing principal or repayments as costs or revenue.
 
+### Procurement amendments
+
+For the first report, enter the actual tonnes sourced so far. A new amendment defaults to **Additional procurement**. The app adds that quantity to the latest published cumulative total. Use **Corrected cumulative total** when you are replacing the total instead. Drafts and verified revisions awaiting publication leave the current alert and dashboard totals unchanged.
+
 ### Transaction notification emails
 
 - **Report published** includes the revision, verified procurement, target, shortfall, threshold, risk alert status, and published findings.
